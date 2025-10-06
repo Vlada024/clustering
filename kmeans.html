@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>K-Means Clustering Visualizer</title>
+  <style>
+    body { font-family: sans-serif; background: #f7f7f9; margin: 0; padding: 0; }
+    .container { max-width: 500px; margin: 32px auto; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px #0001; padding: 24px; }
+    h2 { text-align: center; margin-bottom: 16px; }
+    canvas { display: block; margin: 0 auto 16px; background: #eee; border-radius: 6px; }
+    .controls { display: flex; gap: 8px; justify-content: center; margin-bottom: 12px; }
+    .controls input[type=range] { width: 100px; }
+    .info { text-align: center; margin-bottom: 8px; font-size: 15px; }
+    button { background: #0078d4; color: #fff; border: none; border-radius: 4px; padding: 6px 14px; cursor: pointer; font-size: 15px; }
+    button:active { background: #005fa3; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>K-Means Clustering Visualizer</h2>
+    <div class="controls">
+      <label>k: <input id="k" type="range" min="1" max="10" value="3"/></label>
+      <span id="kval">3</span>
+      <button id="rand">Randomize Data</button>
+      <button id="run">Run K-Means</button>
+      <button id="step">Step</button>
+    </div>
+    <div class="info" id="stats">Iteration: 0 &nbsp; Inertia: 0</div>
+    <canvas id="canvas" width="400" height="400"></canvas>
+  </div>
+  <script>
+    const N = 200, W = 400, H = 400;
+    let points = [], centroids = [], labels = [], k = 3, iter = 0, inertia = 0;
+    const colors = ["#e41a1c","#377eb8","#4daf4a","#984ea3","#ff7f00","#ffff33","#a65628","#f781bf","#999999","#1f78b4"];
+    const canvas = document.getElementById('canvas'), ctx = canvas.getContext('2d');
+    function randPoints() {
+      points = Array.from({length:N},()=>[Math.random(),Math.random()]);
+      labels = Array(N).fill(0); iter=0; inertia=0; centroids=[]; draw();
+    }
+    function randCentroids() {
+      centroids = Array.from({length:k},()=>points[Math.floor(Math.random()*N)]);
+    }
+    function assign() {
+      labels = points.map(p=>{
+        let d=centroids.map(c=>dist2(p,c));
+        return d.indexOf(Math.min(...d));
+      });
+    }
+    function update() {
+      centroids = centroids.map((_,i)=>{
+        let pts = points.filter((_,j)=>labels[j]==i);
+        if(!pts.length) return points[Math.floor(Math.random()*N)];
+        let x=0,y=0; pts.forEach(p=>{x+=p[0];y+=p[1];});
+        return [x/pts.length,y/pts.length];
+      });
+    }
+    function calcInertia() {
+      inertia = points.reduce((s,p,i)=>s+dist2(p,centroids[labels[i]]),0);
+    }
+    function dist2(a,b){let dx=a[0]-b[0],dy=a[1]-b[1];return dx*dx+dy*dy;}
+    function step() {
+      if(!centroids.length) randCentroids();
+      assign(); update(); calcInertia(); iter++;
+      draw();
+    }
+    function run() {
+      for(let i=0;i<20;i++) step();
+    }
+    function draw() {
+      ctx.clearRect(0,0,W,H);
+      points.forEach((p,i)=>{
+        ctx.fillStyle=colors[labels[i]%colors.length];
+        ctx.beginPath();
+        ctx.arc(p[0]*W,p[1]*H,4,0,2*Math.PI);
+        ctx.fill();
+      });
+      centroids.forEach((c,i)=>{
+        ctx.strokeStyle=colors[i%colors.length];
+        ctx.lineWidth=2;
+        ctx.beginPath();
+        ctx.moveTo(c[0]*W-8,c[1]*H-8);
+        ctx.lineTo(c[0]*W+8,c[1]*H+8);
+        ctx.moveTo(c[0]*W+8,c[1]*H-8);
+        ctx.lineTo(c[0]*W-8,c[1]*H+8);
+        ctx.stroke();
+      });
+      stats.textContent = `Iteration: ${iter}   Inertia: ${inertia.toFixed(3)}`;
+    }
+    const kSlider = document.getElementById('k');
+    const kvalSpan = document.getElementById('kval');
+    k = +kSlider.value;
+    randPoints();
+    kSlider.oninput = e => {
+      k = +e.target.value;
+      kvalSpan.textContent = k;
+      randPoints();
+    };
+    document.getElementById('rand').onclick = randPoints;
+    document.getElementById('run').onclick = () => { randCentroids(); run(); };
+    document.getElementById('step').onclick = step;
+  </script>
+</html>
